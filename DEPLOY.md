@@ -128,29 +128,63 @@ chmod 600 .env
 Pulls `main` and runs `docker compose up -d`. **Note:** `docker-compose.yml` now pulls the prebuilt image from GHCR and keeps its
 environment inside the file (see 4d), so the `.env` this script links is no longer read by compose.
 
-### 4d. Traefik + GHCR image (current setup)
+### 4d. Cloudflare Tunnel + GHCR image (current setup)
 
-Every push builds the image in GitHub Actions (`.github/workflows/docker-publish.yml`) and pushes it to
-`ghcr.io/hitmancoder6961234-coder/ai` (`:latest` from `main`, `:<branch>` from other branches, `:sha-<commit>` always).
+```
+Internet -> Cloudflare (HTTPS) -> existing cloudflared container -> "proxy" network -> darkness-ai:3000
+```
 
-On the server, in one folder:
+The app only calls external AI provider APIs; no models run on the server. Traefik labels stay in the compose file but are
+disabled (`traefik.enable=false`); the tunnel routes straight to the container, like the other sites on this host.
+
+**Image.** Every push builds and publishes `ghcr.io/hitmancoder6961234-coder/ai` from `.github/workflows/docker-publish.yml`,
+but only after the full test suite passes (verify + smoke) in the same workflow. Tags: `:sha-<commit>` always, `:<branch>`,
+`:latest` from `main` only. The compose file pins an exact `:sha-<commit>` tag: deploys are manual, Watchtower is disabled
+(`com.centurylinklabs.watchtower.enable=false`).
+
+**Cloudflare.** Zero Trust -> Networks -> Tunnels -> the existing tunnel -> Public hostname:
+`darkness-ai.opscloud.eu.cc` -> `HTTP` -> `darkness-ai:3000`. Cloudflare issues the certificate and the DNS record.
+
+**First install** (in `~/darkness-ai` on the server):
 
 ```bash
-docker network create proxy            # once, only if Traefik's "proxy" network does not exist yet
-docker login ghcr.io                   # only if the package is private: GitHub user + a token with read:packages
-# copy docker-compose.yml here, fill in the secrets (PRIVACY_ENCRYPTION_KEY, at least one provider key), then:
+mkdir -p ~/darkness-ai && cd ~/darkness-ai
+# copy docker-compose.yml here, then fill in PRIVACY_ENCRYPTION_KEY (openssl rand -base64 32) and at least one provider key
 chmod 600 docker-compose.yml           # it holds secrets now
 docker compose pull && docker compose up -d
 docker compose ps && docker compose logs --tail 50 app
+docker compose exec app node -e "fetch('http://127.0.0.1:3000/api/ready').then(r=>console.log(r.status))"
 ```
 
-* Traefik serves `https://darkness-ai.opscloud.eu.cc` and talks to the container on port 3000 over the `proxy` network; no host
-  port is published. Traefik streams responses without buffering by default and has no request-size limit, so streaming replies
-  and 100 MB uploads work as-is.
-* Data is in plain folders next to the compose file: `./data/app` (database, uploads, projects, backups) and `./data/generated`
-  (Studio images). A short `data-permissions` step gives them to the app's non-root user (uid 1000) before every start.
-* Never commit the filled-in compose file: the committed copy keeps every key empty (`npm test` checks this).
-* Update: `docker compose pull && docker compose up -d`. Pin a version by replacing `:latest` with `:sha-<commit>`.
+**Secrets.** Real values exist only in the server copy of `docker-compose.yml`; the committed copy keeps every key empty
+(`npm test` fails otherwise). Keep a second, offline copy of `PRIVACY_ENCRYPTION_KEY` (password manager): without it, provider
+keys that users saved in the app cannot be decrypted and must be entered again. Never replace the server copy with the repo copy;
+when the repo version changes, compare the two and apply the differences by hand.
+
+**Data.** Plain folders next to the compose file: `./data/app` (database, uploads, projects, backups) and `./data/generated`
+(Studio images). `pull`, `up -d`, `down` and image changes never touch them. A short `data-permissions` step gives them to the
+app's non-root user (uid 1000) before every start. Never delete `./data`.
+
+**Deploy a new version / roll back.** Edit only the image line (`:sha-<new commit>`, or the previous one to roll back), then
+`docker compose pull && docker compose up -d`. The data folders are untouched either way.
+
+**Limits through Cloudflare (free plan).** Request bodies above 100 MB are refused by Cloudflare. A response that sends nothing
+for 100 s ends with a 524: streaming replies are unaffected (they send continuously) and `PROVIDER_TIMEOUT_MS=95000` makes a slow
+non-streaming provider call fail with the app's own error first. Document Studio "Export PDF" needs a browser engine that the image
+does not ship; it answers "use DOCX instead" (report PDFs use the built-in fallback).
+
+**Memory.** Limit 768 MB (no swap), reservation 256 MB, V8 heap capped at 512 MB (`NODE_OPTIONS`). Measured on the built server:
+about 85 MB idle and about 320 MB peak over the full smoke run (streaming, uploads, exports, agent); a 100 MB zip upload is
+estimated at 550-650 MB. Watch it with:
+
+```bash
+docker stats --no-stream darkness-ai
+docker inspect -f 'OOMKilled={{.State.OOMKilled}} restarts={{.RestartCount}} health={{.State.Health.Status}}' darkness-ai
+```
+
+If it was OOM-killed: `restart: unless-stopped` has already restarted it (the database is transactional); read
+`docker compose logs --tail 200 app` to see what ran, add host swap first, and only then raise `mem_limit`/`memswap_limit` (and
+`--max-old-space-size`) together.
 
 ## Content-Security-Policy
 

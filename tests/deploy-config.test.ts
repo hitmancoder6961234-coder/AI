@@ -76,11 +76,24 @@ test("Dockerfile and compose: pinned Node 22, non-root, strict by default, data 
   assert.match(d, /scripts\/preflight\.mjs[\s\S]*scripts\/backup\.mjs/, "the operator tools ship in the image");
   assert.match(d, /npm prune --omit=dev/);
   const c = read("docker-compose.yml");
-  assert.ok(!/^\s*ports:/m.test(c), "no host port published: only Traefik reaches the app, over the proxy network");
+  assert.ok(!/^\s*ports:/m.test(c), "no host port published: only the tunnel reaches the app, over the proxy network");
   assert.match(c, /\.\/data\/app:\/data/, "data on a folder mount");
   assert.match(c, /\.\/data\/generated:\/app\/web\/public\/uploads/, "generated images survive a container rebuild");
+  assert.ok(!/^volumes:/m.test(c), "no named volumes: all data is in folder mounts");
   assert.match(c, /networks:\s*\n\s*proxy:\s*\n\s*external: true/);
+  assert.match(c, /container_name: darkness-ai\r?\n/, "the name the Cloudflare Tunnel route points at (http://darkness-ai:3000)");
+  assert.match(c, /image: ghcr\.io\/[a-z0-9-]+\/ai:sha-[0-9a-f]{7,}\r?\n/, "deploys are pinned to an exact commit image, never :latest");
+  // Traefik labels are kept for a later switch but stay disabled while the tunnel routes straight to the app
+  assert.match(c, /- traefik\.enable=false/);
+  assert.ok(!/traefik\.enable=true/.test(c));
+  assert.match(c, /traefik\.http\.routers\.darkness-ai\.rule=Host\(`darkness-ai\.opscloud\.eu\.cc`\)/);
   assert.match(c, /loadbalancer\.server\.port=3000/);
+  assert.match(c, /- com\.centurylinklabs\.watchtower\.enable=false/, "Watchtower never auto-updates the app");
+  assert.ok(!/watchtower\.enable=true/.test(c));
+  assert.match(c, /mem_limit: 768m/);
+  assert.match(c, /memswap_limit: 768m/);
+  assert.match(c, /NODE_OPTIONS: --max-old-space-size=512/, "V8 heap stays below the container limit");
+  assert.match(c, /PROVIDER_TIMEOUT_MS: "95000"/, "provider calls end before Cloudflare's 100 s origin timeout");
   assert.ok(!/env_file:/.test(c), "environment lives in the compose file");
   for (const m of c.matchAll(/^\s*([A-Z0-9_]*(?:KEY|SECRET|TOKEN|PASS|URI|CERT))\s*:\s*(.*)$/gm)) assert.equal(m[2].trim(), '""', m[1] + " is left empty in the committed file");
   assert.match(c, /no-new-privileges:true/);

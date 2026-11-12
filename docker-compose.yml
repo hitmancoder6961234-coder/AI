@@ -1,15 +1,23 @@
-# Darkness AI - single compose file for a Docker host behind Traefik.
+# Darkness AI - single compose file for a Docker host reached through Cloudflare Tunnel.
 #
-#   1. On the server:   docker login ghcr.io          (only if the GHCR package is private; use a token with read:packages)
-#   2. Fill in the secrets below ON THE SERVER COPY ONLY. Never commit this file with real keys in it.
+# Public access: the existing cloudflared container shares the external `proxy` network and routes
+#   darkness-ai.opscloud.eu.cc  ->  http://darkness-ai:3000
+# Cloudflare terminates HTTPS. No host port is published. The Traefik labels below are kept but DISABLED
+# (traefik.enable=false); switching to Traefik later means flipping that label and pointing the tunnel at Traefik.
+#
+# The app only calls external AI provider APIs (Gemini, OpenAI, Anthropic, ...). No models run on this host.
+#
+#   1. On the server:   docker login ghcr.io          (only if the GHCR package is private; token with read:packages)
+#   2. Fill in the secrets below ON THE SERVER COPY ONLY (chmod 600). Never commit this file with real keys in it.
+#      Keep a second copy of PRIVACY_ENCRYPTION_KEY offline: without it, keys users saved in the app cannot be read.
 #   3. docker compose pull && docker compose up -d
 #
-# Data lives in plain folders next to this file:
+# Deploys are manual and pinned: change the image tag to another sha-<commit>, then pull + up -d. Watchtower is disabled.
+#
+# Data lives in plain folders next to this file (never deleted by pull / up / down):
 #   ./data/app        -> /data                     database, uploads, projects, backups
 #   ./data/generated  -> /app/web/public/uploads   images made by the Studio image generator
 # The "data-permissions" step creates both folders and hands them to the app's non-root user (uid 1000) before the app starts.
-#
-# No port is published on the host: Traefik reaches the app over the external "proxy" network on port 3000.
 
 name: darkness-ai
 
@@ -23,9 +31,11 @@ services:
       - ./data/generated:/generated
     network_mode: none
     restart: "no"
+    labels:
+      - com.centurylinklabs.watchtower.enable=false
 
   app:
-    image: ghcr.io/hitmancoder6961234-coder/ai:latest
+    image: ghcr.io/hitmancoder6961234-coder/ai:sha-1b6dbe0
     container_name: darkness-ai
     restart: unless-stopped
     depends_on:
@@ -37,11 +47,13 @@ services:
       PORT: "3000"
       DARKNESS_STORAGE_ROOT: /data
       DARKNESS_PROJECTS_DIR: /data/projects
+      # V8 heap ceiling below the container limit, so garbage collection runs before the kernel OOM-kills the container
+      NODE_OPTIONS: --max-old-space-size=512
       # ---- Privacy & hardening
       PRIVACY_STRICT: "true"
       PRIVACY_CSP: enforce
       CSP_UPGRADE_INSECURE: "true"
-      TRUST_PROXY_HOPS: "1"            # one proxy (Traefik). Use 2 if Cloudflare's proxy also sits in front.
+      TRUST_PROXY_HOPS: "1"            # one proxy in front of the app: cloudflared
       CORS_ORIGINS: ""
       COOKIE_SAMESITE: ""
       PUBLIC_APP_URL: https://darkness-ai.opscloud.eu.cc
@@ -52,9 +64,9 @@ services:
       LOGIN_MAX_FAILS: "5"
       LOGIN_LOCK_SECONDS: "60"
       PRIVACY_LOG_REDACTION: "true"
-      # 32 random bytes, base64. Encrypts saved provider keys at rest. Back it up separately from ./data.
+      # 32 random bytes, base64 (openssl rand -base64 32). Encrypts saved provider keys at rest. Back it up separately from ./data.
       PRIVACY_ENCRYPTION_KEY: ""
-      # ---- AI providers (set at least one)
+      # ---- AI providers (external APIs; set at least one)
       GEMINI_API_KEY: ""
       ANTHROPIC_API_KEY: ""
       OPENAI_API_KEY: ""
@@ -62,6 +74,9 @@ services:
       GROQ_API_KEY: ""
       TOGETHER_API_KEY: ""
       MISTRAL_API_KEY: ""
+      # Whole non-streaming provider call. Kept under Cloudflare's 100 s origin timeout so the app returns its own error
+      # instead of a Cloudflare 524. Streaming idle/first-byte timeouts stay at their 60 s defaults.
+      PROVIDER_TIMEOUT_MS: "95000"
       # ---- Copilot / images / agent
       COPILOT_MODEL: gpt-4o-mini
       COPILOT_LOCK_TOPIC: ""
@@ -87,7 +102,10 @@ services:
     networks:
       - proxy
     labels:
-      - traefik.enable=true
+      # Watchtower: off. Deploys are manual (pinned sha-<commit> tag).
+      - com.centurylinklabs.watchtower.enable=false
+      # Traefik: kept for a later switch, disabled while Cloudflare Tunnel routes straight to the app.
+      - traefik.enable=false
       - traefik.docker.network=proxy
       - traefik.http.routers.darkness-ai.rule=Host(`darkness-ai.opscloud.eu.cc`)
       - traefik.http.routers.darkness-ai.entrypoints=websecure
@@ -98,7 +116,10 @@ services:
     cap_drop:
       - ALL
     pids_limit: 512
-    mem_limit: 1g
+    # Measured: ~85 MB idle, ~320 MB peak over the full smoke run; worst case (100 MB zip upload) estimated 550-650 MB.
+    mem_limit: 768m
+    memswap_limit: 768m
+    mem_reservation: 256m
     logging:
       driver: json-file
       options:
