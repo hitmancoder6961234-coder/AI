@@ -1,28 +1,98 @@
-# Run Darkness AI on any Docker host (your own server, a VPS, a laptop).
+# Darkness AI - single compose file for a Docker host behind Traefik.
 #
-#   cp .env.example .env      # then fill it in (never commit .env)
-#   docker compose up -d --build
+#   1. On the server:   docker login ghcr.io          (only if the GHCR package is private; use a token with read:packages)
+#   2. Fill in the secrets below ON THE SERVER COPY ONLY. Never commit this file with real keys in it.
+#   3. docker compose pull && docker compose up -d
 #
-# The container listens on 127.0.0.1 only. Put a TLS reverse proxy (Caddy, Traefik, nginx) in front —
-# see deploy/server/Caddyfile.example. Do not publish port 3000 to the internet directly.
+# Data lives in plain folders next to this file:
+#   ./data/app        -> /data                     database, uploads, projects, backups
+#   ./data/generated  -> /app/web/public/uploads   images made by the Studio image generator
+# The "data-permissions" step creates both folders and hands them to the app's non-root user (uid 1000) before the app starts.
+#
+# No port is published on the host: Traefik reaches the app over the external "proxy" network on port 3000.
+
+name: darkness-ai
 
 services:
+  data-permissions:
+    image: busybox:1.36
+    user: "0:0"
+    command: ["sh", "-c", "mkdir -p /data /generated && chown -R 1000:1000 /data /generated"]
+    volumes:
+      - ./data/app:/data
+      - ./data/generated:/generated
+    network_mode: none
+    restart: "no"
+
   app:
-    build: .
-    image: darkness-ai:latest
+    image: ghcr.io/hitmancoder6961234-coder/ai:latest
     container_name: darkness-ai
     restart: unless-stopped
-    env_file:
-      - .env
+    depends_on:
+      data-permissions:
+        condition: service_completed_successfully
     environment:
+      # ---- Runtime
       NODE_ENV: production
-      PRIVACY_STRICT: "true"
+      PORT: "3000"
       DARKNESS_STORAGE_ROOT: /data
-      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
-    ports:
-      - "127.0.0.1:${HOST_PORT:-3000}:3000"
+      DARKNESS_PROJECTS_DIR: /data/projects
+      # ---- Privacy & hardening
+      PRIVACY_STRICT: "true"
+      PRIVACY_CSP: enforce
+      CSP_UPGRADE_INSECURE: "true"
+      TRUST_PROXY_HOPS: "1"            # one proxy (Traefik). Use 2 if Cloudflare's proxy also sits in front.
+      CORS_ORIGINS: ""
+      COOKIE_SAMESITE: ""
+      PUBLIC_APP_URL: https://darkness-ai.opscloud.eu.cc
+      ENABLE_RUN_ENGINE: "false"
+      RATE_LIMIT_API_PER_MIN: "600"
+      RATE_LIMIT_AUTH_PER_15MIN: "20"
+      RATE_LIMIT_AI_PER_MIN: "40"
+      LOGIN_MAX_FAILS: "5"
+      LOGIN_LOCK_SECONDS: "60"
+      PRIVACY_LOG_REDACTION: "true"
+      # 32 random bytes, base64. Encrypts saved provider keys at rest. Back it up separately from ./data.
+      PRIVACY_ENCRYPTION_KEY: ""
+      # ---- AI providers (set at least one)
+      GEMINI_API_KEY: ""
+      ANTHROPIC_API_KEY: ""
+      OPENAI_API_KEY: ""
+      OPENROUTER_API_KEY: ""
+      GROQ_API_KEY: ""
+      TOGETHER_API_KEY: ""
+      MISTRAL_API_KEY: ""
+      # ---- Copilot / images / agent
+      COPILOT_MODEL: gpt-4o-mini
+      COPILOT_LOCK_TOPIC: ""
+      IMAGE_ALLOW_THIRD_PARTY: "false"
+      AGENT_PROVIDER: ""
+      AGENT_MODEL: ""
+      AGENT_BASE_URL: ""
+      # ---- Optional: Aiven PostgreSQL mirror (needs PRIVACY_ENCRYPTION_KEY)
+      AIVEN_PG_URI: ""
+      AIVEN_CA_CERT: ""
+      # ---- Optional: Supabase (original Darkness cloud sync)
+      SUPABASE_URL: ""
+      SUPABASE_ANON_KEY: ""
+      SUPABASE_SERVICE_ROLE_KEY: ""
+      # ---- Logging
+      LOG_FORMAT: json
+      LOG_LEVEL: info
     volumes:
-      - darkness-data:/data
+      - ./data/app:/data
+      - ./data/generated:/app/web/public/uploads
+    expose:
+      - "3000"
+    networks:
+      - proxy
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      - traefik.http.routers.darkness-ai.rule=Host(`darkness-ai.opscloud.eu.cc`)
+      - traefik.http.routers.darkness-ai.entrypoints=websecure
+      - traefik.http.routers.darkness-ai.tls.certresolver=letsencrypt
+      - traefik.http.services.darkness-ai.loadbalancer.server.port=3000
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -35,5 +105,6 @@ services:
         max-size: "10m"
         max-file: "3"
 
-volumes:
-  darkness-data:
+networks:
+  proxy:
+    external: true

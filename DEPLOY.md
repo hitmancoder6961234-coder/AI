@@ -125,8 +125,32 @@ chmod 600 .env
 .\scripts\deploy-server.ps1 -HostName <server-ip-or-name> -User <your-user>
 ```
 
-Pulls `main`, links `.env`, runs `docker compose up -d --build`. The app binds to `127.0.0.1:3000`; add TLS with
-`deploy/server/Caddyfile.example` (or Traefik/nginx with response buffering off for streaming).
+Pulls `main` and runs `docker compose up -d`. **Note:** `docker-compose.yml` now pulls the prebuilt image from GHCR and keeps its
+environment inside the file (see 4d), so the `.env` this script links is no longer read by compose.
+
+### 4d. Traefik + GHCR image (current setup)
+
+Every push builds the image in GitHub Actions (`.github/workflows/docker-publish.yml`) and pushes it to
+`ghcr.io/hitmancoder6961234-coder/ai` (`:latest` from `main`, `:<branch>` from other branches, `:sha-<commit>` always).
+
+On the server, in one folder:
+
+```bash
+docker network create proxy            # once, only if Traefik's "proxy" network does not exist yet
+docker login ghcr.io                   # only if the package is private: GitHub user + a token with read:packages
+# copy docker-compose.yml here, fill in the secrets (PRIVACY_ENCRYPTION_KEY, at least one provider key), then:
+chmod 600 docker-compose.yml           # it holds secrets now
+docker compose pull && docker compose up -d
+docker compose ps && docker compose logs --tail 50 app
+```
+
+* Traefik serves `https://darkness-ai.opscloud.eu.cc` and talks to the container on port 3000 over the `proxy` network; no host
+  port is published. Traefik streams responses without buffering by default and has no request-size limit, so streaming replies
+  and 100 MB uploads work as-is.
+* Data is in plain folders next to the compose file: `./data/app` (database, uploads, projects, backups) and `./data/generated`
+  (Studio images). A short `data-permissions` step gives them to the app's non-root user (uid 1000) before every start.
+* Never commit the filled-in compose file: the committed copy keeps every key empty (`npm test` checks this).
+* Update: `docker compose pull && docker compose up -d`. Pin a version by replacing `:latest` with `:sha-<commit>`.
 
 ## Content-Security-Policy
 

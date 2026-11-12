@@ -15,7 +15,7 @@ Columns: **Req** = R required in production, O optional, D development / test on
 | `DARKNESS_PROJECTS_DIR` | where generated projects live | O | API | N | a persistent volume |
 | `DARKNESS_UPLOAD_TMP` | temp folder for streamed uploads | O | API | N | a larger or faster disk if you accept big uploads |
 | `DARKNESS_UPLOAD_IDLE_MS` | abort an upload that sends nothing for this long | O | API | N | default is fine |
-| `HOST_PORT` | host port Docker publishes (compose only) | O | Docker | N | default 3000 |
+| `HOST_PORT` | host port Docker publishes (old local compose only; unused by the current Traefik compose) | O | Docker | N | default 3000 |
 | `READINESS_MIN_FREE_MB` | `/api/ready` fails below this much free disk | O | API | N | default 100 |
 | `SHUTDOWN_GRACE_MS` | time in-flight requests get after SIGTERM | O | API | N | default 10000; keep below the platform's stop timeout |
 | `LOG_FORMAT`, `LOG_LEVEL`, `LOG_ACCESS` | log format (`json`/`pretty`), level, access-log on/off | O | API | N | defaults are right for production |

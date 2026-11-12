@@ -255,7 +255,11 @@ docker compose up -d --no-build                         # no rebuild: use the re
 docker compose ps && curl -s localhost:3000/api/ready
 ```
 
-The data lives in the `darkness-data` volume and is untouched by a rebuild or a rollback. Never run `docker compose down -v` (it deletes the volume).
+With the GHCR image (DEPLOY.md 4d) roll back by pinning the last good commit's image: in `docker-compose.yml` replace
+`ghcr.io/hitmancoder6961234-coder/ai:latest` with `...:sha-<good-commit>`, then `docker compose up -d`, and check with
+`docker compose exec app node -e "fetch('http://127.0.0.1:3000/api/ready').then(r=>console.log(r.status))"` (no host port is published).
+
+The data lives in the `./data/app` folder (older setups: the `darkness-data` volume) and is untouched by a rebuild or a rollback. Never delete that folder, and never run `docker compose down -v` on an old volume setup.
 
 ### After any rollback
 

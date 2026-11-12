@@ -76,8 +76,13 @@ test("Dockerfile and compose: pinned Node 22, non-root, strict by default, data 
   assert.match(d, /scripts\/preflight\.mjs[\s\S]*scripts\/backup\.mjs/, "the operator tools ship in the image");
   assert.match(d, /npm prune --omit=dev/);
   const c = read("docker-compose.yml");
-  assert.match(c, /127\.0\.0\.1:\$\{HOST_PORT:-3000\}:3000/, "never published on all interfaces");
-  assert.match(c, /darkness-data:\/data/);
+  assert.ok(!/^\s*ports:/m.test(c), "no host port published: only Traefik reaches the app, over the proxy network");
+  assert.match(c, /\.\/data\/app:\/data/, "data on a folder mount");
+  assert.match(c, /\.\/data\/generated:\/app\/web\/public\/uploads/, "generated images survive a container rebuild");
+  assert.match(c, /networks:\s*\n\s*proxy:\s*\n\s*external: true/);
+  assert.match(c, /loadbalancer\.server\.port=3000/);
+  assert.ok(!/env_file:/.test(c), "environment lives in the compose file");
+  for (const m of c.matchAll(/^\s*([A-Z0-9_]*(?:KEY|SECRET|TOKEN|PASS|URI|CERT))\s*:\s*(.*)$/gm)) assert.equal(m[2].trim(), '""', m[1] + " is left empty in the committed file");
   assert.match(c, /no-new-privileges:true/);
   assert.match(c, /cap_drop:\s*\n\s*- ALL/);
   assert.match(c, /NODE_ENV: production/);
