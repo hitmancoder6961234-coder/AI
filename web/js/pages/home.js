@@ -74,7 +74,7 @@ window.Darkness.pages.home = function renderOverviewPage() {
       '<section class="mg-stats">',
       tiles.map(function (x, i) {
         const isWin = x.key === "window";
-        return '<a class="mg-card mg-stat mg-lift" href="' + x.href + '" style="--i:' + i + '"><span class="mg-stat__ico">' + M.icon(x.icon, 18) + '</span><span class="mg-stat__label">' + M.esc(x.label) + '</span><span class="mg-stat__value" data-count="' + values[x.key] + '">' + M.num(values[x.key]) + "</span>" +
+        return '<a class="mg-card mg-stat mg-lift mg-stat--t' + i + '" href="' + x.href + '" style="--i:' + i + '"><span class="mg-stat__ico">' + M.icon(x.icon, 18) + '</span><span class="mg-stat__label">' + M.esc(x.label) + '</span><span class="mg-stat__value" data-count="' + values[x.key] + '">' + M.num(values[x.key]) + "</span>" +
           '<span class="mg-stat__foot">' + (isWin ? '<span class="mg-delta mg-delta--' + tr.cls + '">' + M.esc(tr.text) + '</span><span class="mg-muted">vs previous 14 days</span>' : '<span class="mg-muted">' + hint(x.key, t) + "</span>") + "</span>" +
           (isWin ? '<span class="mg-stat__spark">' + M.sparkline(daily) + "</span>" : "") + "</a>";
       }).join(""),
@@ -83,7 +83,14 @@ window.Darkness.pages.home = function renderOverviewPage() {
       '<section class="mg-grid">',
       '<article class="mg-card" style="--i:4"><header class="mg-card__head"><div><h2>Activity</h2><p>Prompts and replies per day, last 14 days</p></div><div class="mg-legend"><span><i class="mg-dot mg-dot--u"></i>Prompts</span><span><i class="mg-dot mg-dot--r"></i>Replies</span></div></header>' +
         (u.window.messages ? M.bars(u.series, { height: 270 }) : empty("chart", "Nothing yet", "Start a chat and your activity shows up here.", '<a class="btn btn--primary btn--sm" href="#/chat">Start a chat</a>')) + "</article>",
-      '<article class="mg-card" style="--i:5"><header class="mg-card__head"><div><h2>Jump back in</h2><p>Your conversations</p></div><div class="mg-actions"><div class="ix-tabs" role="tablist" aria-label="Which conversations"><button type="button" class="ix-tab" role="tab" id="ixTabRecent" aria-selected="true" aria-controls="ixRecentPanel" data-recent="recent">Recent</button><button type="button" class="ix-tab" role="tab" id="ixTabPinned" aria-selected="false" aria-controls="ixRecentPanel" tabindex="-1" data-recent="pinned">Pinned</button></div><a class="mg-link" href="#/history">All</a></div></header>' +
+      // Which models answered: counted from stored replies by /api/usage (the same numbers as the Usage page), never estimated.
+      '<article class="mg-card ix-share" style="--i:5"><header class="mg-card__head"><div><h2>Model share</h2><p>Replies per model, last 14 days</p></div><a class="mg-link" href="#/usage">Usage</a></header>' +
+        ((u.models || []).some(function (m) { return m.count > 0; })
+          ? D.viz.donut(u.models.map(function (m) { return { label: m.name, value: m.count }; }), { label: "Replies per model", caption: "replies" })
+          : empty("cpu", "No replies yet", "Once a model answers, its share shows up here.", "")) + "</article>",
+      "</section>",
+      '<section class="mg-grid mg-grid--single">',
+      '<article class="mg-card" style="--i:6"><header class="mg-card__head"><div><h2>Jump back in</h2><p>Your conversations</p></div><div class="mg-actions"><div class="ix-tabs" role="tablist" aria-label="Which conversations"><button type="button" class="ix-tab" role="tab" id="ixTabRecent" aria-selected="true" aria-controls="ixRecentPanel" data-recent="recent">Recent</button><button type="button" class="ix-tab" role="tab" id="ixTabPinned" aria-selected="false" aria-controls="ixRecentPanel" tabindex="-1" data-recent="pinned">Pinned</button></div><a class="mg-link" href="#/history">All</a></div></header>' +
         '<div id="ixRecentPanel" role="tabpanel" aria-labelledby="ixTabRecent">' + recentList(u.recent.map(function (c) { return { id: c.id, title: c.title, at: c.updated_at }; }), "No conversations yet", "Ask anything to begin.") + "</div></article>",
       "</section>",
 

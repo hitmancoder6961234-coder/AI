@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="referrer" content="no-referrer" />
-  <meta name="theme-color" content="#08080f" />
+  <meta name="theme-color" content="#0b0d1a" />
   <title>Darkness Agent</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="stylesheet" href="/atmosphere/atmosphere.css" />
@@ -57,6 +57,19 @@
     <ol id="planList"></ol>
     <div class="progress" role="progressbar" aria-labelledby="planTitle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="planBar"><span id="planFill"></span></div>
     <p class="hint" id="planNote">Progress is what the agent reports as finished; it is not independently checked.</p>
+  </section>
+
+  <section class="runbar" id="runbar" hidden aria-label="Run status">
+    <span class="runbar__state" id="runState"><i aria-hidden="true"></i><span id="runStateText">Idle</span></span>
+    <span class="runbar__goal" id="runGoal"></span>
+    <span class="runbar__meta">
+      <span class="runbar__chip">Elapsed <b id="runElapsed">0:00</b></span>
+      <span class="runbar__chip"><b id="runSteps">0</b> steps</span>
+    </span>
+    <span class="runbar__acts">
+      <button class="linkish" id="expandAll" type="button">Expand all</button>
+      <button class="linkish" id="collapseAll" type="button">Collapse all</button>
+    </span>
   </section>
 
   <div id="log" aria-live="polite"></div>

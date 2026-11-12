@@ -1,7 +1,8 @@
 /* Styles of /agent.html. Moved out of an inline block so the Content-Security-Policy can forbid inline script and style elements. */
     :root {
-      --bg: #08080f; --panel: rgba(16, 16, 28, .66); --line: rgba(255,255,255,.14); --ink: #eef0ff; --muted: #9aa4d6;
-      --accent: #7c8cff; --ok: #4ade80; --bad: #fb7185; --radius: 16px;
+      /* Same navy / violet / cyan family as the main app's dark theme (web/css/tokens.css). */
+      --bg: #0b0d1a; --panel: rgba(17, 20, 42, .78); --line: rgba(150, 160, 230, .16); --ink: #f1f2fb; --muted: #a9aecf;
+      --accent: #8266ff; --accent2: #22d3ee; --ok: #4ade80; --bad: #fb7185; --warn: #fbbf24; --radius: 16px;
     }
     html[data-atmosphere="blood"] { --panel: rgba(30,6,12,.66); --line: rgba(255,90,90,.2); --muted: #d9a7a9; --accent: #fb7185; }
     html[data-atmosphere="water"] { --panel: rgba(4,22,48,.62); --line: rgba(120,200,255,.2); --muted: #96bfe0; --accent: #38bdf8; }
@@ -87,3 +88,60 @@ button.run, button.stop, button.ghost { min-height: 40px; }
 #timeline h3 { margin: 0 0 4px; font-size: 14px; }
 .trail { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; font-size: 13px; }
 @media (max-width: 560px) { .bar { flex-direction: column; align-items: stretch; } button.run { margin-left: 0; } header { flex-wrap: wrap; } }
+
+/* ---- UI refresh (2026-11): navy page glow, run status bar, numbered step timeline. Display only. ---- */
+html { background: radial-gradient(1200px 600px at 10% -10%, rgba(124, 92, 255, .16), transparent 60%), radial-gradient(900px 500px at 110% 10%, rgba(34, 211, 238, .08), transparent 60%), var(--bg); background-attachment: fixed; }
+header { padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+header img { box-shadow: 0 0 0 1px rgba(124, 92, 255, .35), 0 8px 24px -10px rgba(124, 92, 255, .6); }
+.card { box-shadow: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 18px 40px -28px rgba(0, 0, 0, .8); }
+button.run { background: linear-gradient(135deg, #6d4aff, #5a3be8); color: #fff; box-shadow: 0 8px 22px -10px rgba(109, 74, 255, .8); }
+button.run:hover:not(:disabled) { filter: brightness(1.08); }
+.tools label { background: rgba(255, 255, 255, .03); transition: border-color .15s, background .15s; }
+.tools label:hover { border-color: rgba(130, 102, 255, .55); }
+
+.runbar[hidden] { display: none; }
+.runbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 18px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.runbar__state { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: 8px; font-size: 13px; font-weight: 600; border: 1px solid currentColor; color: var(--muted); white-space: nowrap; }
+.runbar__state i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.runbar[data-state="running"] .runbar__state { color: var(--warn); background: rgba(251, 191, 36, .08); }
+.runbar[data-state="running"] .runbar__state i { animation: rb-pulse 1.2s ease-in-out infinite; }
+.runbar[data-state="waiting"] .runbar__state { color: var(--warn); }
+.runbar[data-state="paused"] .runbar__state { color: #93c5fd; }
+.runbar[data-state="done"] .runbar__state { color: var(--ok); background: rgba(74, 222, 128, .08); }
+.runbar[data-state="failed"] .runbar__state { color: var(--bad); background: rgba(251, 113, 133, .08); }
+.runbar__goal { flex: 1 1 220px; min-width: 0; font-size: 13px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.runbar__goal:not(:empty)::before { content: "Task: "; color: var(--muted); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+.runbar__meta { display: inline-flex; gap: 8px; }
+.runbar__chip { padding: 3px 9px; border-radius: 8px; background: rgba(255, 255, 255, .05); border: 1px solid var(--line); font-size: 12px; color: var(--muted); white-space: nowrap; }
+.runbar__chip b { color: var(--ink); font-weight: 600; }
+.runbar__acts { display: inline-flex; gap: 12px; margin-left: auto; }
+button.linkish { background: none; border: 0; padding: 4px 0; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
+button.linkish:hover { color: var(--ink); text-decoration: underline; }
+@keyframes rb-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .runbar[data-state="running"] .runbar__state i { animation: none; } }
+
+/* Step timeline: a rail with a dot per step; each step is a <details> so it can be expanded or collapsed. */
+#log { position: relative; gap: 8px; padding-left: 22px; }
+#log:not(:empty)::before { content: ""; position: absolute; left: 7px; top: 10px; bottom: 10px; width: 2px; border-radius: 2px; background: linear-gradient(var(--accent), rgba(34, 211, 238, .5)); opacity: .45; }
+.step { position: relative; border: 1px solid var(--line); border-left: 1px solid var(--line); border-radius: 12px; padding: 0; background: var(--panel); }
+.step::before { content: ""; position: absolute; left: -20px; top: 13px; width: 10px; height: 10px; border-radius: 50%; background: var(--bg); border: 2px solid var(--muted); }
+.step.thought::before { border-color: var(--accent); background: var(--accent); }
+.step.tool::before, .step.ask::before { border-color: var(--warn); }
+.step.ok::before { border-color: var(--ok); background: var(--ok); }
+.step.bad::before { border-color: var(--bad); background: var(--bad); }
+.step.thought, .step.tool, .step.ok, .step.bad, .step.ask { border-color: var(--line); }
+.step.ask { border-color: rgba(251, 191, 36, .45); }
+.step__head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; cursor: pointer; list-style: none; font-style: normal; color: var(--ink); }
+.step__head::-webkit-details-marker { display: none; }
+.step__head::after { content: "▸"; margin-left: auto; color: var(--muted); font-size: 11px; transition: transform .15s; }
+.step[open] > .step__head::after { transform: rotate(90deg); }
+.step__n { font: 12px/1 ui-monospace, Consolas, monospace; color: var(--muted); }
+.step__kind { font-size: 13px; font-weight: 600; }
+.step.thought .step__kind { color: #b8a9ff; }
+.step.tool .step__kind, .step.ask .step__kind { color: var(--warn); }
+.step.ok .step__kind { color: var(--ok); }
+.step.bad .step__kind { color: var(--bad); }
+.step__body { padding: 0 12px 10px; }
+.step.thought .step__body { color: var(--muted); font-style: italic; }
+.step__head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 12px; }
+@media (max-width: 560px) { .runbar__acts { margin-left: 0; } .runbar__goal { flex-basis: 100%; } }

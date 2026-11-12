@@ -10,7 +10,32 @@
   var H = { 'Content-Type': 'application/json' };
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function md(s) { return esc(s).replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>'); }
-  function add(cls, html) { var d = document.createElement('div'); d.className = 'step ' + cls; d.innerHTML = html; $('log').appendChild(d); d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+  // ---------------------------------------------------------------- step timeline + run status bar (display only)
+  var stepN = 0, tick = null, t0 = 0;
+  var KIND = { thought: 'Thinking', tool: 'Tool call', ok: 'Result', bad: 'Error', ask: 'Approval required' };
+  function add(cls, html, kind) {
+    stepN++;
+    var d = document.createElement('details'); d.className = 'step ' + cls; d.open = true;
+    d.innerHTML = '<summary class="step__head"><span class="step__n">#' + stepN + '</span><span class="step__kind">' + esc(kind || KIND[cls] || 'Step') + '</span></summary><div class="step__body">' + html + '</div>';
+    $('log').appendChild(d); d.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    $('runSteps').textContent = String(stepN);
+    if ($('runbar').getAttribute('data-state') === 'running') $('runStateText').textContent = 'Working… step ' + stepN;
+  }
+  function fmtClock(ms) { var s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+  function stopClock() { if (tick) { clearInterval(tick); tick = null; } }
+  function startClock() { stopClock(); t0 = Date.now(); $('runElapsed').textContent = '0:00'; tick = setInterval(function () { $('runElapsed').textContent = fmtClock(Date.now() - t0); }, 1000); }
+  function runbar(state, text) { var rb = $('runbar'); rb.hidden = false; rb.setAttribute('data-state', state); if (text) $('runStateText').textContent = text; }
+  function syncBar(state) {
+    // Mirrors buttons(): the bar never changes what a run does, it only shows where it is.
+    var rb = $('runbar');
+    if (rb.hidden) return;
+    if (state === 'running') { runbar('running', 'Working… step ' + stepN); return; }
+    stopClock();
+    if (state === 'waiting') runbar('waiting', 'Waiting for your approval');
+    else if (state === 'paused') runbar('paused', 'Paused');
+    else if (state === 'failed') runbar('failed', 'Failed (can resume)');
+    else if (!/^(done|failed)$/.test(rb.getAttribute('data-state') || '')) rb.setAttribute('data-state', 'idle');
+  }
   function status(t) { $('status').textContent = t || ''; }
   function ago(ts) { var s = Math.max(0, Math.round((Date.now() - ts) / 1000)); if (s < 60) return 'just now'; if (s < 3600) return Math.round(s / 60) + ' min ago'; if (s < 86400) return Math.round(s / 3600) + ' h ago'; return Math.round(s / 86400) + ' days ago'; }
   var LABEL = { running: 'Running', waiting_approval: 'Needs approval', paused: 'Paused', done: 'Finished', failed: 'Failed', cancelled: 'Cancelled' };
@@ -71,6 +96,7 @@
     $('pause').hidden = state !== 'running';
     $('stop').hidden = !(state === 'running' || state === 'waiting' || state === 'paused' || state === 'failed');
     $('resume').hidden = !(state === 'paused' || state === 'failed');
+    syncBar(state);
   }
 
   // ---------------------------------------------------------------- events
@@ -84,23 +110,23 @@
     }
     else if (type === 'thought') add('thought', esc(data.text));
     else if (type === 'tool_call') add('tool', '<b>' + esc(data.tool) + '</b> <span class="muted">' + esc(JSON.stringify(data.args)) + '</span>');
-    else if (type === 'tool_result') add(data.ok ? 'ok' : 'bad', '<b>' + esc(data.tool) + (data.ok ? ' ✓' : ' ✗') + '</b><pre>' + esc(data.output) + '</pre>');
+    else if (type === 'tool_result') add(data.ok ? 'ok' : 'bad', '<b>' + esc(data.tool) + (data.ok ? ' ✓' : ' ✗') + '</b><pre>' + esc(data.output) + '</pre>', 'Tool result');
     else if (type === 'approval_required') { add('ask', '<b>Waiting for your approval</b> to run ' + esc(data.tool)); showApproval(data); }
-    else if (type === 'approval_result') { add(data.approved ? 'ok' : 'bad', '<b>' + esc(data.tool) + '</b> ' + (data.approved ? 'approved' : 'denied')); hideApproval(); }
+    else if (type === 'approval_result') { add(data.approved ? 'ok' : 'bad', '<b>' + esc(data.tool) + '</b> ' + (data.approved ? 'approved' : 'denied'), data.approved ? 'Approved' : 'Denied'); hideApproval(); }
     else if (type === 'waiting_approval') { status('Waiting for your approval. The run is saved; you can leave and come back.'); buttons('waiting'); }
-    else if (type === 'final') { $('answer').style.display = 'block'; $('answerBody').innerHTML = md(data.answer); status('Done in ' + data.steps + ' step' + (data.steps === 1 ? '' : 's') + '.'); }
+    else if (type === 'final') { $('answer').style.display = 'block'; $('answerBody').innerHTML = md(data.answer); status('Done in ' + data.steps + ' step' + (data.steps === 1 ? '' : 's') + '.'); runbar('done', 'Finished in ' + data.steps + ' step' + (data.steps === 1 ? '' : 's')); }
     else if (type === 'done') { buttons('idle'); }
     else if (type === 'paused') { status('Paused. Your progress is saved: use Resume to continue.'); buttons('paused'); }
-    else if (type === 'cancelled') { status('Stopped.'); buttons('idle'); hideApproval(); }
-    else if (type === 'error') { add('bad', '<b>Error</b> ' + esc(data.message)); status(data.resumable ? 'The run failed but its progress is saved: you can Resume.' : 'The run failed.'); buttons(data.resumable ? 'failed' : 'idle'); }
+    else if (type === 'cancelled') { status('Stopped.'); buttons('idle'); hideApproval(); runbar('idle', 'Stopped'); }
+    else if (type === 'error') { add('bad', '<b>Error</b> ' + esc(data.message)); status(data.resumable ? 'The run failed but its progress is saved: you can Resume.' : 'The run failed.'); buttons(data.resumable ? 'failed' : 'idle'); if (!data.resumable) runbar('failed', 'Failed'); }
   }
 
   async function stream(path, body) {
-    controller = new AbortController(); buttons('running');
+    controller = new AbortController(); runbar('running'); startClock(); buttons('running');
     try {
       var res = await api('POST', path, body, controller.signal);
-      if (res.status === 401) { $('auth').style.display = 'block'; status(''); buttons('idle'); return; }
-      if (!res.ok) { var j = await res.json().catch(function () { return {}; }); add('bad', '<b>' + esc(j.error || res.statusText) + '</b>'); status(''); buttons(currentId ? 'paused' : 'idle'); return; }
+      if (res.status === 401) { $('auth').style.display = 'block'; status(''); buttons('idle'); $('runbar').hidden = true; return; }
+      if (!res.ok) { var j = await res.json().catch(function () { return {}; }); add('bad', '<b>' + esc(j.error || res.statusText) + '</b>'); status(''); buttons(currentId ? 'paused' : 'idle'); if (!currentId) runbar('failed', 'Could not start'); return; }
       var reader = res.body.getReader(), dec = new TextDecoder(), buf = '';
       for (;;) {
         var chunk = await reader.read();
@@ -117,12 +143,13 @@
     } finally { controller = null; loadHistory(); }
   }
 
-  function resetView() { $('log').innerHTML = ''; $('answer').style.display = 'none'; $('auth').style.display = 'none'; $('planCard').hidden = true; hideApproval(); }
+  function resetView() { $('log').innerHTML = ''; $('answer').style.display = 'none'; $('auth').style.display = 'none'; $('planCard').hidden = true; hideApproval(); stepN = 0; $('runSteps').textContent = '0'; stopClock(); $('runbar').hidden = true; }
 
   function run() {
     var goal = $('goal').value.trim();
     if (!goal) { status('Write a goal first.'); return; }
     resetView(); currentId = null;
+    $('runGoal').textContent = goal;
     var tools = [].slice.call(document.querySelectorAll('#tools input:checked')).map(function (i) { return i.value; });
     status('Starting…');
     stream('/api/agent/sessions', { goal: goal, tools: tools, approvals: $('approvals').value, plan: $('plan').checked });
@@ -154,6 +181,10 @@
       if (!d) return;
       var s = d.session; currentId = s.id; resetView();
       $('goal').value = s.goal;
+      $('runGoal').textContent = s.goal;
+      $('runElapsed').textContent = '—';
+      $('runSteps').textContent = String(typeof s.steps === 'number' ? s.steps : (d.events || []).length);
+      runbar(s.status === 'done' ? 'done' : s.status === 'failed' ? 'failed' : s.status === 'waiting_approval' ? 'waiting' : s.status === 'paused' ? 'paused' : s.status === 'running' ? 'running' : 'idle', LABEL[s.status] || s.status);
       showPlan(s.plan, s.done);
       if (s.answer) { $('answer').style.display = 'block'; $('answerBody').innerHTML = md(s.answer); }
       if (s.status === 'waiting_approval' && s.pending) { showApproval(s.pending); buttons('waiting'); status('This run is waiting for your approval.'); }
@@ -183,6 +214,8 @@
   $('resume').addEventListener('click', function () { if (!currentId) return; status('Resuming…'); stream('/api/agent/sessions/' + currentId + '/resume', {}); });
   $('goal').addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') run(); });
   $('refreshHistory').addEventListener('click', loadHistory);
+  $('expandAll').addEventListener('click', function () { [].slice.call(document.querySelectorAll('#log details')).forEach(function (d) { d.open = true; }); });
+  $('collapseAll').addEventListener('click', function () { [].slice.call(document.querySelectorAll('#log details')).forEach(function (d) { d.open = false; }); });
   $('historyList').addEventListener('click', function (e) {
     var open = e.target.closest && e.target.closest('[data-open]'), del = e.target.closest && e.target.closest('[data-del]');
     if (open) openSession(open.getAttribute('data-open'));

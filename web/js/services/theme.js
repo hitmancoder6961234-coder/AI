@@ -32,9 +32,9 @@ window.Darkness.theme = {
   },
 
   resolve() {
-    if (this.state.mode === 'system' || !this.state.mode) {
-      return 'light';
-    }
+    if (!this.state.mode) return 'light';
+    // "System" follows the operating system's light/dark preference (it used to always return light).
+    if (this.state.mode === 'system') return this.state.system === 'dark' ? 'dark' : 'light';
     return this.state.mode;
   },
 

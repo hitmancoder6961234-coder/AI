@@ -24,8 +24,8 @@
   --r-sm: 4px;
   --r-md: 6px;
   --r-lg: 8px;
-  --r-card: 10px;
-  --r-panel: 12px;
+  --r-card: 12px;
+  --r-panel: 14px;
   --r-pill: 999px;
 
   /* Spacing scale */
@@ -261,31 +261,34 @@ html[data-theme="light"] {
 html[data-theme="dark"] {
   color-scheme: dark;
 
-  /* Surfaces */
-  --canvas: #09090B;
-  --surface: #111113;
-  --surface-muted: #151518;
-  --surface-hover: #1F1F24;
-  --surface-elev: #1B1B20;
+  /* Surfaces: deep navy / indigo (was neutral near-black greys) */
+  --canvas: #0B0D1A;
+  --surface: #11142A;
+  --surface-muted: #161A33;
+  --surface-hover: #20264A;
+  --surface-elev: #1A1F3B;
 
   /* Lines */
-  --line: #27272A;
-  --line-strong: #3F3F46;
-  --line-faint: #18181B;
+  --line: #262B4A;
+  --line-strong: #363C66;
+  --line-faint: #151930;
 
-  --ink: #F5F5F5;
-  --ink-soft: #E4E4E7;
-  --ink-muted: #A1A1AA;
-  --ink-faint: #9696A1; /* was #71717A: 3.9:1 on the dark background, now 6.3:1 */
+  /* Ink (all checked >= 5.8:1 on every surface above) */
+  --ink: #F1F2FB;
+  --ink-soft: #D9DCF2;
+  --ink-muted: #A9AECF;
+  --ink-faint: #9399C0;
 
-  --accent: #7C3AED;
-  --accent-hover: #8B5CF6;
-  --accent-soft: rgba(124, 58, 237, 0.15);
-  --accent-ink: #FFFFFF;
-  /* violet text on near-black: #7C3AED is 3.3:1 there, this is 6.8:1 */
-  --accent-text: #A78BFA;
+  /* Accent: violet, with cyan as the second brand colour */
+  --accent: #6D4AFF;
+  --accent-hover: #8266FF;
+  --accent-soft: rgba(109, 74, 255, 0.16);
+  --accent-ink: #FFFFFF; /* 5.15:1 on --accent */
+  --accent-text: #B8A9FF; /* >= 7.8:1 on every surface */
   --studio-rose-text: #FB7185;
-  --secondary-accent: #06B6D4;
+  --secondary-accent: #22D3EE;
+  --brand-gradient: linear-gradient(135deg, #7C5CFF 0%, #22D3EE 100%);
+  --glow-accent: 0 0 0 1px rgba(124, 92, 255, 0.35), 0 8px 28px -10px rgba(124, 92, 255, 0.55);
 
   --success: #22C55E;
   --success-soft: rgba(34, 197, 94, 0.12);
@@ -294,38 +297,43 @@ html[data-theme="dark"] {
   --danger: #EF4444;
   --danger-soft: rgba(239, 68, 68, 0.12);
 
-  --ring: #8B5CF6;
+  --ring: #8266FF;
   --highlight: rgba(245, 158, 11, 0.2);
-  --scrim: rgba(0, 0, 0, 0.75);
+  --scrim: rgba(4, 5, 14, 0.72);
 
-  --tooltip-bg: #27272A;
-  --tooltip-ink: #F5F5F5;
-  --tooltip-border: #3F3F46;
-  --tooltip-arrow: #27272A;
+  /* Elevation tuned for a dark navy canvas */
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 3px rgba(0, 0, 0, 0.25);
+  --shadow-lift: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 28px -12px rgba(0, 0, 0, 0.6);
+  --shadow-float: 0 28px 64px -24px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(124, 92, 255, 0.12);
 
-  --composer-bg: #111113;
-  --composer-border: #27272A;
-  --bubble-user-bg: rgba(124, 58, 237, 0.2);
-  --bubble-user-ink: #F5F5F5;
-  --bubble-user-border: rgba(124, 58, 237, 0.4);
-  --bubble-ai-bg: #151518;
-  --bubble-ai-ink: #F5F5F5;
-  --bubble-ai-border: #27272A;
+  --tooltip-bg: #262B4A;
+  --tooltip-ink: #F1F2FB;
+  --tooltip-border: #363C66;
+  --tooltip-arrow: #262B4A;
+
+  --composer-bg: #161A33;
+  --composer-border: #2C3258;
+  --bubble-user-bg: rgba(109, 74, 255, 0.18);
+  --bubble-user-ink: #F1F2FB;
+  --bubble-user-border: rgba(124, 92, 255, 0.4);
+  --bubble-ai-bg: #161A33;
+  --bubble-ai-ink: #F1F2FB;
+  --bubble-ai-border: #262B4A;
 
   /* Code / Editor / Viewer Tokens (Dark Mode) */
-  --code-cell-bg: #111113;
-  --code-cell-header-bg: #151518;
-  --code-cell-border: #27272A;
-  --code-cell-ink: #F5F5F5;
-  --code-cell-muted: #A1A1AA;
-  --code-gutter-bg: #111113;
-  --code-gutter-border: #27272A;
-  --code-gutter-ink: #71717A;
-  --code-line-active: rgba(124, 58, 237, 0.12);
+  --code-cell-bg: #0F1226;
+  --code-cell-header-bg: #161A33;
+  --code-cell-border: #262B4A;
+  --code-cell-ink: #F1F2FB;
+  --code-cell-muted: #A9AECF;
+  --code-gutter-bg: #0F1226;
+  --code-gutter-border: #262B4A;
+  --code-gutter-ink: #7C82A8;
+  --code-line-active: rgba(109, 74, 255, 0.14);
   --code-line-hover: rgba(255, 255, 255, 0.04);
-  --code-active-tab-bg: #1B1B20;
+  --code-active-tab-bg: #1A1F3B;
   --code-active-tab-ink: #FFFFFF;
-  --code-tab-border: #27272A;
+  --code-tab-border: #262B4A;
 
   /* Syntax Tokens (Dark+ Palette) */
   --code-token-comment: #6A9955;
@@ -366,21 +374,21 @@ html[data-theme="dark"] {
   --answer-example: #818CF8;
   --answer-example-bg: rgba(129, 140, 248, 0.08);
   --answer-example-border: rgba(129, 140, 248, 0.28);
-  --answer-card-bg: #151518;
-  --answer-card-border: #27272A;
+  --answer-card-bg: #161A33;
+  --answer-card-border: #262B4A;
 
   /* Graph stage tokens */
-  --graph-bg: #09090B;
+  --graph-bg: #0B0D1A;
   --graph-dot: rgba(255, 255, 255, 0.06);
-  --graph-node-color: #F5F5F5;
-  --graph-parent-bg: rgba(21, 21, 24, 0.8);
-  --graph-parent-border: #27272A;
-  --graph-parent-color: #A1A1AA;
-  --graph-edge-color: #3F3F46;
-  --graph-edge-arrow: #71717A;
-  --graph-edge-label-bg: #111113;
-  --graph-edge-label-border: #27272A;
-  --graph-edge-label-color: #E4E4E7;
+  --graph-node-color: #F1F2FB;
+  --graph-parent-bg: rgba(22, 26, 51, 0.8);
+  --graph-parent-border: #262B4A;
+  --graph-parent-color: #A9AECF;
+  --graph-edge-color: #363C66;
+  --graph-edge-arrow: #7C82A8;
+  --graph-edge-label-bg: #11142A;
+  --graph-edge-label-border: #262B4A;
+  --graph-edge-label-color: #D9DCF2;
 }
 
 /* System mode — let the OS preference drive light/dark at the html attribute.

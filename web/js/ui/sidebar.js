@@ -63,6 +63,7 @@ window.Darkness.uiSidebar = {
         id: item.id,
         title,
         updated_at: item.updated_at || item.created_at || 0,
+        _count: Number(item.message_count) || 0,
         _searchTitle: title.toLowerCase(),
         _searchSnippet: snippet.toLowerCase(),
         _displayTime: displayTime,
@@ -389,7 +390,7 @@ window.Darkness.uiSidebar = {
     }
 
     // Signature check to prevent layout thrashing when filtered items haven't changed
-    const signature = `${query}::${activeChatId}::${items.map(i => i.id).join(",")}`;
+    const signature = `${query}::${activeChatId}::${items.map(i => i.id + ":" + i._count + ":" + i.updated_at).join(",")}`;
     if (signature === this._lastSignature) {
       return;
     }
@@ -408,9 +409,21 @@ window.Darkness.uiSidebar = {
     // Render list items with token highlighting and active state
     const tokens = query ? query.split(/\s+/).filter(Boolean) : null;
     const htmlChunks = [];
+    // Date groups ("Today", "Previous 7 days", "Older") in the default view only; search results stay one ranked list.
+    const dayStart = new Date(); dayStart.setHours(0, 0, 0, 0);
+    const today0 = dayStart.getTime(), week0 = today0 - 7 * 86400000;
+    const groupOf = (ts) => { const ms = ts > 1e11 ? ts : ts * 1000; return ms >= today0 ? "Today" : ms >= week0 ? "Previous 7 days" : "Older"; };
+    let lastGroup = null;
 
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
+      if (!query) {
+        const g = groupOf(item.updated_at || 0);
+        if (g !== lastGroup) {
+          lastGroup = g;
+          htmlChunks.push('<li class="recent__group" role="presentation">' + g + "</li>");
+        }
+      }
       const isActive = activeChatId === item.id ? " is-active" : "";
       const ariaCurrent = activeChatId === item.id ? ' aria-current="page"' : "";
       
@@ -421,6 +434,8 @@ window.Darkness.uiSidebar = {
 
       const formattedTitle = query ? this._highlightTitle(title, tokens) : window.Darkness.utils.escapeHtml(title);
       const timeStr = item._displayTime || "";
+      const count = item._count || 0;
+      const countLabel = count + (count === 1 ? " message" : " messages");
 
       htmlChunks.push(
         '<li><a class="recent__item' +
@@ -430,12 +445,14 @@ window.Darkness.uiSidebar = {
           '"' +
           ariaCurrent +
           ' title="' +
-          window.Darkness.utils.escapeHtml(item.title) +
-          '"><span class="recent__title">' +
+          window.Darkness.utils.escapeHtml(item.title + (timeStr ? " · " + timeStr : "") + " · " + countLabel) +
+          '"><span class="recent__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span><span class="recent__title">' +
           formattedTitle +
           '</span><span class="recent__time">' +
           timeStr +
-          "</span></a></li>"
+          '</span>' +
+          (count ? '<span class="recent__count" aria-label="' + countLabel + '">' + count + "</span>" : "") +
+          "</a></li>"
       );
     }
 

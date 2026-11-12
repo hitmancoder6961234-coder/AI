@@ -224,6 +224,8 @@ window.Darkness.uiTopbar = {
         dropdown.hidden = false;
         dropdown.classList.add("is-open");
         place();
+        const search = document.getElementById("mselSearch");
+        if (search && window.matchMedia && window.matchMedia("(min-width: 768px)").matches) search.focus();
       } else {
         dropdown.hidden = true;
         dropdown.classList.remove("is-open");

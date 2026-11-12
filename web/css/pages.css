@@ -3032,7 +3032,7 @@
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-x: auto;
-  border: 1px solid #27272a;
+  border: 1px solid var(--line);
 }
 
 /* Mind Map View */

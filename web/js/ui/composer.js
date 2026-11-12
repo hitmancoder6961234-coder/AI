@@ -37,6 +37,11 @@ window.Darkness.composer = {
             '<textarea id="composerInput" rows="1" placeholder="Ask Darkness" aria-label="Message input"></textarea>',
           '</div>',
           '<div class="composer-card__footer-right">',
+            '<button class="composer-btn composer-model" id="composerModel" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Choose a model">',
+              '<span class="composer-model__dot" data-status="none" aria-hidden="true"></span>',
+              '<span class="composer-model__name">Model</span>',
+              '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>',
+            '</button>',
             '<button class="composer-btn composer-btn--send" id="composerSend" type="button" title="Send message" aria-label="Send message" disabled>',
               '<span class="composer-send-inner">',
                 '<svg class="composer-send-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-right: 2px; margin-top: 1px;">',
@@ -69,6 +74,19 @@ window.Darkness.composer = {
       } else {
         input.placeholder = "Ask Darkness";
       }
+    }
+
+    // Model button: opens the "Choose your AI model" picker; its label follows the active model.
+    const modelBtn = container.querySelector("#composerModel");
+    const MS = window.Darkness.modelSelector;
+    if (modelBtn && MS) {
+      MS._syncComposerButton();
+      modelBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const dd = document.getElementById("modelSelectorDropdown");
+        if (dd && !dd.hidden) MS._closeDropdown();
+        else MS.openPicker();
+      });
     }
 
     const fileInput = container.querySelector("#composerFileInput");

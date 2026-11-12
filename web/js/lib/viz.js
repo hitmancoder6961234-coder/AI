@@ -111,5 +111,39 @@ window.Darkness = window.Darkness || {};
     network: '<rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3M12 12V8"/>'
   };
 
-  D.viz = { area: area, graph: graph, icons: icons };
+  /**
+   * A donut chart with a legend. items: [{ label, value }] (values are counts; only the top 5 get their own slice, the rest
+   * are summed into "Other"). Colours come from CSS classes (.ix-donut__seg--0..5), so every theme works. Empty data draws
+   * an empty ring and says so.
+   */
+  function donut(items, opts) {
+    opts = opts || {};
+    const list = (items || []).filter(function (x) { return Number(x.value) > 0; }).sort(function (a, b) { return b.value - a.value; });
+    const top = list.slice(0, 5);
+    const rest = list.slice(5).reduce(function (s, x) { return s + Number(x.value); }, 0);
+    if (rest > 0) top.push({ label: "Other", value: rest });
+    const total = top.reduce(function (s, x) { return s + Number(x.value); }, 0);
+    const R = 42, C = 2 * Math.PI * R;
+    const label = opts.label || "Share";
+    if (!total) {
+      return '<div class="ix-donut"><svg class="ix-donut__svg" viewBox="0 0 120 120" role="img" aria-label="' + esc(label + ": no data yet") + '"><circle cx="60" cy="60" r="' + R + '" class="ix-donut__track"/></svg></div>';
+    }
+    let offset = 0;
+    const segs = top.map(function (x, i) {
+      const len = (Number(x.value) / total) * C;
+      const gap = top.length > 1 ? Math.min(2, len / 3) : 0;
+      const s = '<circle cx="60" cy="60" r="' + R + '" class="ix-donut__seg ix-donut__seg--' + i + '" stroke-dasharray="' + Math.max(0, len - gap).toFixed(2) + " " + (C - Math.max(0, len - gap)).toFixed(2) + '" stroke-dashoffset="' + (-offset).toFixed(2) + '" transform="rotate(-90 60 60)"/>';
+      offset += len;
+      return s;
+    }).join("");
+    const pct = function (v) { return Math.round((Number(v) / total) * 100); };
+    const desc = label + ": " + top.map(function (x) { return x.label + " " + pct(x.value) + "%"; }).join(", ");
+    const legend = '<ul class="ix-donut__legend">' + top.map(function (x, i) {
+      return '<li><i class="ix-donut__key ix-donut__seg--' + i + '" aria-hidden="true"></i><span class="ix-donut__name">' + esc(x.label) + '</span><span class="ix-donut__val">' + esc(String(x.value)) + '</span><span class="ix-donut__pct">' + pct(x.value) + "%</span></li>";
+    }).join("") + "</ul>";
+    return '<div class="ix-donut"><svg class="ix-donut__svg" viewBox="0 0 120 120" role="img" aria-label="' + esc(desc) + '"><circle cx="60" cy="60" r="' + R + '" class="ix-donut__track"/>' + segs +
+      '<text x="60" y="57" class="ix-donut__total" text-anchor="middle">' + esc(String(total)) + '</text><text x="60" y="73" class="ix-donut__cap" text-anchor="middle">' + esc(opts.caption || "total") + "</text></svg>" + legend + "</div>";
+  }
+
+  D.viz = { area: area, graph: graph, icons: icons, donut: donut };
 })();
